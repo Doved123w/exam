@@ -1,0 +1,136 @@
+import requests
+from bs4 import BeautifulSoup
+import tkinter as tk
+from tkinter import messagebox, scrolledtext
+
+
+class Parser:
+    def search_word(self, url, word):
+        try:
+            if not url.startswith("http"):
+                url = "https://" + url
+
+            headers = {
+                "User-Agent": "Mozilla/5.0"
+            }
+
+            response = requests.get(url, headers=headers, timeout=5)
+            response.raise_for_status()
+
+            soup = BeautifulSoup(response.text, "html.parser")
+            text = soup.get_text().lower()
+
+            return text.count(word.lower())
+
+        except:
+            return -1
+
+
+class Database:
+    def __init__(self):
+        self.sites = []
+
+    def add_site(self, url):
+        if url not in self.sites:
+            self.sites.append(url)
+
+    def get_sites(self):
+        return self.sites
+
+    def clear(self):
+        self.sites = []
+
+
+class Interface:
+    def __init__(self):
+        self.parser = Parser()
+        self.db = Database()
+
+        self.root = tk.Tk()
+        self.root.title("фінальний проєкт")
+        self.root.geometry("500x500")
+
+        tk.Label(self.root, text="додати сайт:").pack()
+        self.site_entry = tk.Entry(self.root, width=50)
+        self.site_entry.pack()
+
+        tk.Button(self.root, text="додати в БД", command=self.add_site).pack(pady=5)
+
+        tk.Label(self.root, text="введіть слово для пошуку:").pack(pady=10)
+        self.word_entry = tk.Entry(self.root, width=50)
+        self.word_entry.pack()
+
+        tk.Button(self.root, text="шукати", command=self.search).pack(pady=5)
+
+        self.result_area = scrolledtext.ScrolledText(self.root, width=60, height=15)
+        self.result_area.pack(pady=10)
+
+        tk.Button(self.root, text="очистити БД", command=self.clear_db).pack(pady=5)
+
+    def add_site(self):
+        url = self.site_entry.get().strip()
+
+        if not url:
+            messagebox.showwarning("ERROR", "Введіть сайт!")
+            return
+
+        self.db.add_site(url)
+        messagebox.showinfo("чотко", "Сайт додано!")
+        self.site_entry.delete(0, tk.END)
+
+    def search(self):
+        word = self.word_entry.get().strip()
+
+        if not word:
+            messagebox.showwarning("ERROR", "Введіть слово!")
+            return
+
+        sites = self.db.get_sites()
+
+        if not sites:
+            messagebox.showwarning("ERROR", "База сайтів порожня!")
+            return
+
+        results = []
+
+        for site in sites:
+            count = self.parser.search_word(site, word)
+            if count > 0:
+                results.append((site, count))
+
+        results.sort(key=lambda x: x[1], reverse=True)
+
+        self.result_area.delete(1.0, tk.END)
+
+        if not results:
+            self.result_area.insert(tk.END, "нічого не знайдено\n")
+        else:
+            for site, count in results:
+                self.result_area.insert(
+                    tk.END, f"{site} — {count} входжень\n"
+                )
+
+    def clear_db(self):
+        self.db.clear()
+        messagebox.showinfo("база очищена", "список сайтів очищено")
+
+    def run(self):
+        self.root.mainloop()
+
+
+def run():
+    app = Interface()
+    app.run()
+
+
+if __name__ == "__main__":
+    run()
+
+
+
+#наприклад сайти
+# example.com
+# wikipedia.org
+# bbc.com
+# dou.ua
+# prom.ua
